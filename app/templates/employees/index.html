@@ -1,0 +1,274 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Employees</title>
+    <style>
+      :root {
+        --bg: #0b1020;              /* deep navy */
+        --card: #11162a;            /* elevated surface */
+        --border: #1f2a44;          /* subtle border */
+        --text: #e5e7eb;            /* light text */
+        --muted: #9aa3b2;           /* muted text */
+        --primary: #5b7cfa;         /* indigo/blue */
+        --primary-contrast: #0b1020;
+        --accent: #7c3aed;          /* violet */
+      }
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+        margin: 0;
+        color: var(--text);
+        background: var(--bg);
+      }
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 24px 24px 40px;
+      }
+      .page-header { display:flex; align-items:baseline; justify-content:space-between; margin-bottom: 16px; }
+      .page-title { margin:0; font-size: 24px; font-weight: 700; }
+      .subtitle { color: var(--muted); font-size: 14px; }
+
+      .grid { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 24px; align-items: start; }
+      .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+      .card h2, .card h3 { margin: 0 0 12px; font-size: 16px; }
+
+      .filters form { display: grid; gap: 10px; }
+      .filters .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+      label { color: var(--muted); font-size: 12px; }
+      input, select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #0e152b; color: var(--text); font-size: 14px; }
+      .filters input, .filters select { width: 100%; }
+      .actions { display:flex; gap:8px; margin-top: 6px; }
+      a.button, button { display: inline-flex; align-items:center; gap:8px; padding: 8px 12px; background: var(--primary); color: #fff; text-decoration: none; border-radius: 8px; border: 1px solid var(--primary); cursor: pointer; font-size: 14px; }
+      a.button.secondary { background: transparent; color: var(--text); border-color: var(--border); }
+
+      .kpis { display:flex; gap:12px; flex-wrap: wrap; margin-bottom: 8px; }
+      .kpi { flex: 0 1 200px; border:1px solid var(--border); border-radius:10px; padding:12px 14px; background: var(--card); box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+      .kpi .label { color: var(--muted); font-size:12px; }
+      .kpi .value { font-size:26px; font-weight:700; line-height: 1.2; }
+
+      .charts { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+      .chart-card { border:1px solid var(--border); border-radius:10px; padding:12px; background:#fff; }
+      .chart-card { background: var(--card); }
+      .chart-card canvas { background: transparent; display: block; width: 100%; }
+
+      table { border-collapse: collapse; width: 100%; background: #0e152b; color: var(--text); }
+      thead th { position: sticky; top: 0; background: #121935; text-align: left; font-weight:600; font-size: 13px; color:#cdd6f4; border-bottom:1px solid var(--border); }
+      th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size:14px; }
+      tbody tr:hover { background: #121935; }
+      .row-actions { display: flex; gap: .5rem; }
+      .top-actions { display: flex; gap: 10px; margin: 10px 0 16px; }
+
+      @media (max-width: 1024px) { .grid { grid-template-columns: 1fr; } .charts { grid-template-columns: 1fr; } }
+      @media (max-width: 600px) { .container { padding: 16px; } }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Employee Dashboard</h1>
+          <div class="subtitle">Search, filter, and review headcount trends</div>
+        </div>
+        <div class="top-actions">
+          <a class="button" href="/employees/new">New Employee</a>
+          <a class="button secondary" href="/departments/new">New Department</a>
+        </div>
+      </div>
+
+      <section class="grid">
+        <div class="card filters">
+          <h2>Filters</h2>
+          <form method="get">
+            <div>
+              <label for="q">Name contains</label>
+              <input id="q" name="q" value="{{ filters['q'] }}">
+            </div>
+            <div>
+              <label for="department_id">Department</label>
+              <select id="department_id" name="department_id">
+                <option value="">— Any —</option>
+                {% for d in departments %}
+                  <option value="{{ d['id'] }}" {% if filters['department_id']==d['id'] %}selected{% endif %}>{{ d['name'] }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="row">
+              <div>
+                <label for="min_salary">Min salary</label>
+                <input id="min_salary" name="min_salary" type="number" step="0.01" value="{{ filters['min_salary'] }}">
+              </div>
+              <div>
+                <label for="max_salary">Max salary</label>
+                <input id="max_salary" name="max_salary" type="number" step="0.01" value="{{ filters['max_salary'] }}">
+              </div>
+            </div>
+            <div class="row">
+              <div>
+                <label for="hired_after">Hired after</label>
+                <input id="hired_after" name="hired_after" type="date" value="{{ filters['hired_after'] }}">
+              </div>
+              <div>
+                <label for="hired_before">Hired before</label>
+                <input id="hired_before" name="hired_before" type="date" value="{{ filters['hired_before'] }}">
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit">Apply Filters</button>
+              <a class="button secondary" href="/">Reset</a>
+            </div>
+          </form>
+        </div>
+
+        <div>
+          <div class="kpis">
+            <div class="kpi">
+              <div class="label">Total Employees</div>
+              <div class="value">{{ stats['total'] }}</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Salary ≥ 65k</div>
+              <div class="value">{{ stats['over_65k'] }}</div>
+            </div>
+          </div>
+          <div class="charts">
+            <div class="chart-card">
+              <h3>By Department</h3>
+              <canvas id="deptChart" height="110"></canvas>
+            </div>
+            <div class="chart-card">
+              <h3>Hires by Year</h3>
+              <canvas id="hireChart" height="110"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Department</th>
+          <th>Salary</th>
+          <th>Hire Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in employees %}
+        <tr>
+          <td>{{ e["id"] }}</td>
+          <td>{{ e["name"] }}</td>
+          <td>{{ e["department"] or '' }}</td>
+          <td>{{ e["salary"] or '' }}</td>
+          <td>{{ e["hire_date"] or '' }}</td>
+          <td class="row-actions">
+            <a class="button" href="/employees/{{ e["id"] }}/edit">Edit</a>
+            <form method="post" action="/employees/{{ e["id"] }}/delete" onsubmit="return confirm('Delete this employee?');">
+              <button type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </body>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    const deptData = {{ stats['by_department'] | tojson }};
+    const hireData = {{ stats['hires_by_year'] | tojson }};
+
+    // Theme palette and Chart.js defaults for dark mode
+    const theme = {
+      bg: '#0b1020',
+      card: '#11162a',
+      border: '#1f2a44',
+      text: '#e5e7eb',
+      muted: '#9aa3b2',
+      primary: '#5b7cfa',
+      accent: '#7c3aed'
+    };
+    const palette = [
+      '#5b7cfa', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4', '#a855f7', '#eab308', '#10b981', '#f97316', '#60a5fa', '#14b8a6', '#f472b6', '#84cc16'
+    ];
+
+    Chart.defaults.color = theme.text;
+    Chart.defaults.borderColor = 'rgba(255,255,255,0.08)';
+    Chart.defaults.font.family = "system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif";
+    Chart.defaults.plugins.legend.labels.color = theme.muted;
+    Chart.defaults.plugins.tooltip.backgroundColor = theme.card;
+    Chart.defaults.plugins.tooltip.titleColor = theme.text;
+    Chart.defaults.plugins.tooltip.bodyColor = theme.text;
+
+    // Plugin to paint chart area background with our dark card color
+    const chartAreaBackground = {
+      id: 'chartAreaBackground',
+      beforeDraw(chart, args, opts) {
+        const {ctx, chartArea} = chart;
+        if (!chartArea) return;
+        ctx.save();
+        ctx.fillStyle = (opts && opts.color) || theme.card;
+        ctx.fillRect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
+        ctx.restore();
+      }
+    };
+    Chart.register(chartAreaBackground);
+
+    const deptCtx = document.getElementById('deptChart');
+    if (deptCtx && deptData.length) {
+      new Chart(deptCtx, {
+        type: 'doughnut',
+        data: {
+          labels: deptData.map(x => x.department),
+          datasets: [{
+            data: deptData.map(x => x.cnt),
+            backgroundColor: deptData.map((_, i) => palette[i % palette.length]),
+            borderColor: deptData.map(() => theme.bg),
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } }, chartAreaBackground: { color: theme.card } },
+          cutout: '60%'
+        }
+      });
+    }
+
+    const hireCtx = document.getElementById('hireChart');
+    if (hireCtx && hireData.length) {
+      const ctx2d = hireCtx.getContext('2d');
+      const gradient = ctx2d.createLinearGradient(0, 0, 0, 180);
+      gradient.addColorStop(0, 'rgba(91,124,250,0.90)');
+      gradient.addColorStop(1, 'rgba(91,124,250,0.15)');
+      new Chart(hireCtx, {
+        type: 'bar',
+        data: {
+          labels: hireData.map(x => x.year),
+          datasets: [{
+            label: 'Hires',
+            data: hireData.map(x => x.cnt),
+            backgroundColor: gradient,
+            borderColor: theme.primary,
+            borderWidth: 2,
+            hoverBackgroundColor: '#6366f1'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          scales: {
+            x: { ticks: { color: theme.muted }, grid: { color: 'rgba(255,255,255,0.06)' } },
+            y: { beginAtZero: true, ticks: { stepSize: 1, color: theme.muted }, grid: { color: 'rgba(255,255,255,0.08)' } }
+          },
+          plugins: { legend: { display: false }, chartAreaBackground: { color: theme.card } }
+        }
+      });
+    }
+  </script>
+  </html>
+
+
